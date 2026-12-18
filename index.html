@@ -96,7 +96,7 @@ const db = firebase.firestore();
 
 const { useState, useEffect, useRef, useMemo } = React;
 
-// 42 Default Stock Items
+// Default Stock Items
 const DEFAULT_INGREDIENTS = [
   {id:"def-1", name:"ຜົງໂກ້ໂກ້", unit:"g", custom:false},
   {id:"def-2", name:"ບ໊ວຍ", unit:"ml", custom:false},
@@ -248,7 +248,7 @@ function InteractivePinMap({ lat, lng, onPinChange }) {
    MAIN APP COMPONENT
    ========================================================================= */
 function App() {
-  const [tab, setTab] = useState("location");
+  const [tab, setTab] = useState("breakeven");
   const [firebaseStatus, setFirebaseStatus] = useState("connecting");
   const [showFirebaseInspector, setShowFirebaseInspector] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -259,7 +259,15 @@ function App() {
   const [locForm, setLocForm] = useState({ name: 'ສາຂາ ດົງໂດກ (ໜ້າ STB)', mapUrl: '17.9651, 102.6141', offices: 8, banks: 6, popTarget: 10, traffic: 7, facility: 8, competition: 4 });
   const [scanFilters, setScanFilters] = useState({ population: true, offices: true, banks: true, competitors: true });
 
-  const [paybackData, setPaybackData] = useState({ capex: 120000000, opex: 15000000, dailySales: 1500000, cogsPercent: 40 });
+  // Updated Break-Even State (matching Excel defaults)
+  const [paybackData, setPaybackData] = useState({
+    capex: 490000,
+    opex: 25000,
+    dailySales: 5000,
+    cogsPercent: 40,
+    commissionPercent: 15,
+    daysPerWeek: 5
+  });
   
   // Recipe Suite States
   const [recipeSubTab, setRecipeSubTab] = useState("sop");
@@ -316,7 +324,14 @@ function App() {
       db.collection("franchise_data").doc("config").onSnapshot(doc => {
         if (doc.exists) {
           const d = doc.data();
-          if (d.paybackData) setPaybackData(d.paybackData);
+          if (d.paybackData) {
+            setPaybackData(prev => ({
+              ...prev,
+              ...d.paybackData,
+              commissionPercent: d.paybackData.commissionPercent ?? 15,
+              daysPerWeek: d.paybackData.daysPerWeek ?? 5
+            }));
+          }
           if (d.weights) setWeights(d.weights);
           if (d.totalFranchiseCost) {
             setTotalFranchiseCost(d.totalFranchiseCost);
@@ -445,14 +460,11 @@ function App() {
             React.createElement("h2", { className: "text-lg font-bold text-brand-900" }, "1. ປະເມີນທຳເລ & ປັກໝຸດແຜນທີ່ (Interactive GIS Engine)"),
             React.createElement("span", { className: "text-xs bg-green-100 text-green-800 px-2.5 py-1 rounded font-bold border border-green-300" }, "📍 Drag & Drop Pin")
           ),
-          
           React.createElement("div", null,
             React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "1. ຊື່ສະຖານທີ່ / ທຳເລໂຄງການ *"),
             React.createElement("input", { type: "text", value: locForm.name, onChange: e => setLocForm({...locForm, name: e.target.value}), placeholder: "ເຊັ່ນ: ສາຂາ ດົງໂດກ", className: "w-full border rounded-lg p-2.5 text-sm font-semibold" })
           ),
-
           React.createElement(InteractivePinMap, { lat: pinLat, lng: pinLng, onPinChange: handlePinMoved }),
-
           React.createElement("div", { className: "bg-blue-50 p-3 rounded-xl border border-brand-100 space-y-2" },
             React.createElement("span", { className: "text-xs font-bold text-brand-900" }, "🔍 Quick Search ປຸ່ມຄົ້ນຫາດ່ວນອ້ອມຂ້າງ (Google Maps):"),
             React.createElement("div", { className: "flex flex-wrap gap-1.5" },
@@ -462,7 +474,6 @@ function App() {
               React.createElement("a", { href: `https://www.google.com/maps/search/coffee/@${mapSearchQuery},16z`, target: "_blank", className: "text-xs bg-white text-brand-900 border px-2.5 py-1 rounded hover:bg-gray-100 font-semibold shadow-sm" }, "☕ ຮ້ານກາເຟຄູ່ແຂ່ງ")
             )
           ),
-
           React.createElement("div", { className: "bg-brand-50 p-4 rounded-xl border border-brand-100 space-y-3" },
             React.createElement("h3", { className: "text-xs font-bold text-brand-900 uppercase" }, "🎯 ເລືອກຕົວກັ່ນກອງສະແກນ 500m (Multiple Filters):"),
             React.createElement("div", { className: "grid grid-cols-2 gap-2 text-xs" },
@@ -486,7 +497,6 @@ function App() {
               ))
             )
           ),
-
           React.createElement("div", { className: "bg-white p-4 rounded-xl border space-y-3" },
             React.createElement("h3", { className: "text-xs font-bold text-brand-900 border-b pb-1 uppercase" }, "3. ຜົນການສະແກນ ແລະ ຄະແນນນ້ຳໜັກ (Auto Dynamic Scoring)"),
             React.createElement("div", { className: "grid grid-cols-2 gap-3 text-xs" },
@@ -508,10 +518,8 @@ function App() {
               )
             )
           ),
-
           React.createElement("button", { onClick: saveLocationAnalysis, className: "w-full bg-brand-500 text-white font-bold py-3 rounded-lg shadow hover:bg-brand-600 transition" }, "💾 ບັນທຶກຜົນການປະເມີນຂຶ້ນ Cloud Database")
         ),
-
         React.createElement("div", { className: "lg:col-span-5 space-y-4" },
           React.createElement("div", { className: "bg-brand-900 text-white p-6 rounded-xl shadow-md text-center" },
             React.createElement("p", { className: "text-xs text-brand-100 uppercase tracking-widest" }, "Automatic Location Score"),
@@ -520,21 +528,12 @@ function App() {
               "Grade " + gradePreview.grade + " — " + gradePreview.text
             )
           ),
-
           React.createElement("div", { className: "bg-white p-5 rounded-xl border space-y-2" },
             React.createElement("h3", { className: "text-xs font-bold text-brand-900 flex items-center gap-1" }, "🤖 AI Assistant Prompt Builder:"),
-            React.createElement("p", { className: "text-[11px] text-gray-500" }, "ກັອບປີ້ Prompt ນີ້ໄປວາງໃສ່ ChatGPT/Gemini ເພື່ອໃຫ້ AI ຊ່ວຍວິເຄາະທຳເລ:"),
             React.createElement("textarea", {
               readOnly: true,
               className: "w-full h-32 bg-gray-50 border rounded p-2 text-xs font-mono text-gray-700 select-all",
-              value: `ຊ່ວຍວິເຄາະທຳເລໂຄງການ: "${locForm.name || 'ບໍ່ລະບຸ'}" (ພິກັດ: ${pinLat.toFixed(4)}, ${pinLng.toFixed(4)})
-- ຄວາມໜາແໜ້ນອໍຟິດ/ສຳນັກງານ: ${locForm.offices}/10
-- ສະຖາບັນການເງິນ/ທະນາຄານ: ${locForm.banks}/10
-- ກຸ່ມປະຊາກອນ 18-40 ປີ: ${locForm.popTarget}/10
-- ປະລິມານຄົນຍ່າງຜ່ານ (Traffic): ${locForm.traffic}/10
-- ຄວາມໜາແໜ້ນຄູ່ແຂ່ງ: ${locForm.competition}/10
-
-ກະລຸນາວິເຄາະ: 1) ຈຸດແຂງ/ຈຸດອ່ອນ 2) ກົນຢຸດການດຶງດູດພະນັກງານອໍຟິດ 3) ຄຳແນະນຳເພີ່ມເຕີມ`
+              value: `ຊ່ວຍວິເຄາະທຳເລໂຄງການ: "${locForm.name || 'ບໍ່ລະບຸ'}" (ພິກັດ: ${pinLat.toFixed(4)}, ${pinLng.toFixed(4)})`
             })
           )
         )
@@ -649,8 +648,7 @@ function App() {
         React.createElement("div", { className: "p-6 bg-brand-900 text-white rounded-2xl shadow-lg border border-brand-500 flex flex-wrap justify-between items-center gap-4" },
           React.createElement("div", null,
             React.createElement("p", { className: "text-xs text-brand-100 font-bold uppercase tracking-widest" }, "💎 ລວມຍອດຕົ້ນທຶນງົບປະມານແຟນຊາຍທັງໝົດ (TOTAL FRANCHISE INVESTMENT)"),
-            React.createElement("p", { className: "text-4xl font-black text-yellow-400 mt-1" }, formatNum(totalFranchiseCost)),
-            React.createElement("p", { className: "text-[11px] text-brand-100 mt-1" }, "ຄິດໄລ່ລວມທັງໝົດ 6 ໝວດຕົ້ນທຶນຕາມສັດສ່ວນນ້ຳໜັກ (%) ຢ່າງສົມບູນ")
+            React.createElement("p", { className: "text-4xl font-black text-yellow-400 mt-1" }, formatNum(totalFranchiseCost))
           ),
           React.createElement("span", { className: "inline-block bg-brand-500 text-white px-4 py-2 rounded-xl font-extrabold text-sm shadow" }, "100% Weighted Total Sum")
         ),
@@ -716,95 +714,203 @@ function App() {
 }
 
 /* =========================================================================
-   BREAK EVEN COMPONENT WITH SCENARIOS & CHART.JS
+   BREAK EVEN COMPONENT WITH SCENARIOS, CSV EXPORT & CHART.JS
    ========================================================================= */
 function BreakEvenSection({ data, setData, formatNum }) {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
 
-  const marginRatio = 1 - (data.cogsPercent / 100);
-  const monthlySales = data.dailySales * 30;
-  const grossProfit = monthlySales * marginRatio;
-  const netProfit = grossProfit - data.opex;
-  const breakEvenDailySales = Math.ceil((data.opex / 30) / marginRatio);
-  const paybackMonths = netProfit > 0 ? (data.capex / netProfit).toFixed(1) : '∞';
+  const capex = Number(data.capex) || 0;
+  const opex = Number(data.opex) || 0;
+  const dailySales = Number(data.dailySales) || 0;
+  const cogsPercent = Number(data.cogsPercent) || 0;
+  const commissionPercent = Number(data.commissionPercent) || 0;
+  const daysPerWeek = Number(data.daysPerWeek) || 5;
+  const daysPerMonth = daysPerWeek * 4;
 
-  const pessDailySales = data.dailySales * 0.7;
-  const pessNetProfit = (pessDailySales * 30 * marginRatio) - data.opex;
-  const pessPayback = pessNetProfit > 0 ? (data.capex / pessNetProfit).toFixed(1) + " ເດືອນ" : "ຂາດທຶນ";
+  const totalDeductionRatio = (cogsPercent + commissionPercent) / 100;
+  const marginRatio = Math.max(0.01, 1 - totalDeductionRatio);
 
-  const optDailySales = data.dailySales * 1.3;
-  const optNetProfit = (optDailySales * 30 * marginRatio) - data.opex;
-  const optPayback = optNetProfit > 0 ? (data.capex / optNetProfit).toFixed(1) + " ເດືອນ" : "ຂາດທຶນ";
+  const weeklySales = dailySales * daysPerWeek;
+  const monthlySales = weeklySales * 4;
+  const monthlyCogsCost = monthlySales * (cogsPercent / 100);
+  const commissionCost = monthlySales * (commissionPercent / 100);
+  const grossProfit = monthlySales - monthlyCogsCost - commissionCost;
+  const netProfit = grossProfit - opex;
+
+  const breakEvenDailySales = Math.ceil((opex / Math.max(1, daysPerMonth)) / marginRatio);
+  const paybackMonthsNum = netProfit > 0 ? capex / netProfit : null;
+  const paybackMonths = paybackMonthsNum ? paybackMonthsNum.toFixed(1) : '∞';
+  const paybackYears = paybackMonthsNum ? (paybackMonthsNum / 12).toFixed(2) : '∞';
+
+  const calcScenario = (factor) => {
+    const sDaily = dailySales * factor;
+    const sWeekly = sDaily * daysPerWeek;
+    const sMonthly = sWeekly * 4;
+    const sCogs = sMonthly * (cogsPercent / 100);
+    const sComm = sMonthly * (commissionPercent / 100);
+    const sNet = sMonthly - sCogs - sComm - opex;
+    const sMonths = sNet > 0 ? capex / sNet : null;
+    return {
+      daily: sDaily,
+      net: sNet,
+      monthsText: sMonths ? `${sMonths.toFixed(1)} ເດືອນ` : 'ຂາດທຶນ',
+      yearsText: sMonths ? `${(sMonths / 12).toFixed(2)} ປີ` : 'ຂາດທຶນ'
+    };
+  };
+
+  const pess = calcScenario(0.7);
+  const opt = calcScenario(1.3);
+
+  const exportBreakEvenCSV = () => {
+    const lines = [
+      [
+        "ຕົ້ນທຶນ",
+        "ຄ່າໃຊ້ຈ່າຍຕໍ່ເດືອນ",
+        "Commission",
+        "ຍອດຂາຍສະເລ່ຍຕໍ່ມື້",
+        "ຕົ້ນທຶນຕໍ່ຈອກ",
+        "ລາຍຮັບຫຼັງຫັກຄ່າໃຊ້ຈ່າຍ",
+        "ໄລຍະການຄືນທຶນ (ປີ)"
+      ].join(","),
+      [
+        capex,
+        opex,
+        (commissionPercent / 100).toFixed(2),
+        dailySales,
+        `${cogsPercent}%`,
+        Math.round(netProfit),
+        paybackYears
+      ].join(","),
+      ["", "", "ຍອດຂາຍຕໍ່ອາທິດ", Math.round(weeklySales), "", "", ""].join(","),
+      ["", "", "ຄ່າກວດສອບຄຸນະພາບ", Math.round(commissionCost), "", "", ""].join(","),
+      ["", "", "ຍອດຂາຍຕໍ່ເດືອນ", Math.round(monthlySales), "", "", ""].join(","),
+      ["", "", "ຕົ້ນທຶນທີ່ຕ້ອງຊື້ຕໍ່ເດືອນ", Math.round(monthlyCogsCost), "", "", ""].join(",")
+    ];
+    const csvContent = "\uFEFF" + lines.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `breakeven_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     if (!chartRef.current) return;
     const ctx = chartRef.current.getContext('2d');
     if (chartInstance.current) chartInstance.current.destroy();
 
-    const monthsToPlot = Math.min(Math.max(Math.ceil(Number(paybackMonths) * 1.5 || 12), 6), 24);
+    const monthsToPlot = Math.min(Math.max(Math.ceil((paybackMonthsNum || 12) * 1.3), 12), 36);
     const labels = [];
     const cashFlowData = [];
     const zeroLine = [];
 
     for (let m = 0; m <= monthsToPlot; m++) {
       labels.push(`ເດືອນ ${m}`);
-      cashFlowData.push(-data.capex + (netProfit * m));
+      cashFlowData.push(-capex + (netProfit * m));
       zeroLine.push(0);
     }
 
     chartInstance.current = new Chart(ctx, {
       type: 'line',
       data: {
-        labels: labels,
+        labels,
         datasets: [
-          { label: 'ກະແສເງິນສົດສະສົມ (Cumulative Cash Flow)', data: cashFlowData, borderColor: '#1D6FB8', backgroundColor: 'rgba(29, 111, 184, 0.1)', fill: true, tension: 0.2, borderWidth: 2 },
-          { label: 'ຈຸດກຸ້ມທຶນ Break-Even (0)', data: zeroLine, borderColor: '#EF4444', borderDash: [4, 4], pointRadius: 0, borderWidth: 1.5 }
+          {
+            label: 'ກະແສເງິນສົດສະສົມ (Cumulative Cash Flow)',
+            data: cashFlowData,
+            borderColor: '#1D6FB8',
+            backgroundColor: 'rgba(29, 111, 184, 0.1)',
+            fill: true,
+            tension: 0.2,
+            borderWidth: 2
+          },
+          {
+            label: 'ຈຸດກຸ້ມທຶນ Break-Even (0)',
+            data: zeroLine,
+            borderColor: '#EF4444',
+            borderDash: [4, 4],
+            pointRadius: 0,
+            borderWidth: 1.5
+          }
         ]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
     });
 
     return () => { if (chartInstance.current) chartInstance.current.destroy(); };
-  }, [data, netProfit, paybackMonths]);
+  }, [capex, netProfit, paybackMonthsNum]);
 
   return React.createElement("div", { className: "space-y-6" },
     React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-6" },
-      React.createElement("div", { className: "lg:col-span-5 bg-white p-6 rounded-xl border space-y-4" },
-        React.createElement("h2", { className: "text-base font-bold text-brand-900 border-b pb-2" }, "ຄຳນວນຈຸດກຸ້ມທຶນ (Break-Even Inputs)"),
+      React.createElement("div", { className: "lg:col-span-5 bg-white p-6 rounded-xl border space-y-3" },
+        React.createElement("div", { className: "flex justify-between items-center border-b pb-2" },
+          React.createElement("h2", { className: "text-base font-bold text-brand-900" }, "ຄຳນວນຈຸດກຸ້ມທຶນ (Break-Even Inputs)"),
+          React.createElement("button", {
+            onClick: exportBreakEvenCSV,
+            className: "bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+          }, "📊 Export Excel (.csv)")
+        ),
         React.createElement("div", null,
           React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "CAPEX ຕົ້ນທຶນກໍ່ສ້າງເລີ່ມຕົ້ນ"),
-          React.createElement("input", { type: "number", value: data.capex, onChange: e => setData({...data, capex: Number(e.target.value)}), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          React.createElement("input", { type: "number", value: capex, onChange: e => setData({ ...data, capex: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
         ),
         React.createElement("div", null,
           React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "OPEX ຄ່າໃຊ້ຈ່າຍຄົງທີ່/ເດືອນ"),
-          React.createElement("input", { type: "number", value: data.opex, onChange: e => setData({...data, opex: Number(e.target.value)}), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          React.createElement("input", { type: "number", value: opex, onChange: e => setData({ ...data, opex: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
         ),
         React.createElement("div", null,
           React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຍອດຂາຍສະເລ່ຍ/ມື້"),
-          React.createElement("input", { type: "number", value: data.dailySales, onChange: e => setData({...data, dailySales: Number(e.target.value)}), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          React.createElement("input", { type: "number", value: dailySales, onChange: e => setData({ ...data, dailySales: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+        ),
+        React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+          React.createElement("div", null,
+            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຕົ້ນທຶນສິນຄ້າ COGS (%)"),
+            React.createElement("input", { type: "number", value: cogsPercent, onChange: e => setData({ ...data, cogsPercent: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          ),
+          React.createElement("div", null,
+            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "Commission / ກວດສອບ (%)"),
+            React.createElement("input", { type: "number", value: commissionPercent, onChange: e => setData({ ...data, commissionPercent: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          )
         ),
         React.createElement("div", null,
-          React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຕົ້ນທຶນສິນຄ້າ COGS (%)"),
-          React.createElement("input", { type: "number", value: data.cogsPercent, onChange: e => setData({...data, cogsPercent: Number(e.target.value)}), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຈຳນວນມື້ເຮັດວຽກ/ອາທິດ (×4 ອາທິດ/ເດືອນ)"),
+          React.createElement("select", {
+            value: daysPerWeek,
+            onChange: e => setData({ ...data, daysPerWeek: Number(e.target.value) }),
+            className: "w-full border rounded p-2 text-sm font-bold bg-white"
+          },
+            React.createElement("option", { value: 5 }, "5 ມື້/ອາທິດ (20 ມື້/ເດືອນ — ກົງ Excel)"),
+            React.createElement("option", { value: 6 }, "6 ມື້/ອາທິດ (24 ມື້/ເດືອນ)"),
+            React.createElement("option", { value: 7 }, "7 ມື້/ອາທິດ (28 ມື້/ເດືອນ)")
+          )
         )
       ),
 
       React.createElement("div", { className: "lg:col-span-7 bg-white p-6 rounded-xl border flex flex-col justify-between space-y-4" },
-        React.createElement("div", { className: "grid grid-cols-2 gap-4" },
+        React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
           React.createElement("div", { className: "bg-brand-900 p-4 rounded-xl text-white" },
             React.createElement("p", { className: "text-xs text-brand-100" }, "Payback Period (ໄລຍະເວລາຄືນທຶນ)"),
-            React.createElement("p", { className: "text-3xl font-extrabold text-yellow-400 mt-1" }, paybackMonths + " ເດືອນ")
+            React.createElement("p", { className: "text-3xl font-extrabold text-yellow-400 mt-1" }, `${paybackYears} ປີ`),
+            React.createElement("p", { className: "text-xs text-brand-100 mt-1" }, `ປະມານ ${paybackMonths} ເດືອນ`)
           ),
           React.createElement("div", { className: "bg-brand-50 p-4 rounded-xl border" },
-            React.createElement("p", { className: "text-xs font-semibold text-brand-900" }, "ກຳໄລສຸດທິຄາດການ / ເດືອນ"),
+            React.createElement("p", { className: "text-xs font-semibold text-brand-900" }, "ລາຍຮັບຫຼັງຫັກຄ່າໃຊ້ຈ່າຍ / ເດືອນ"),
             React.createElement("p", { className: "text-2xl font-bold text-brand-900 mt-1" }, formatNum(netProfit))
           )
         ),
         React.createElement("div", { className: "text-xs space-y-1.5 border-t pt-3" },
-          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຍອດຂາຍສະເລ່ຍ/ເດືອນ:"), React.createElement("b", null, formatNum(monthlySales))),
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຍອດຂາຍຕໍ່ອາທິດ:"), React.createElement("b", null, formatNum(weeklySales))),
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຍອດຂາຍຕໍ່ເດືອນ:"), React.createElement("b", null, formatNum(monthlySales))),
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຕົ້ນທຶນທີ່ຕ້ອງຊື້ຕໍ່ເດືອນ (COGS):"), React.createElement("b", null, formatNum(monthlyCogsCost))),
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຄ່າກວດສອບຄຸນະພາບ / Commission:"), React.createElement("b", null, formatNum(commissionCost))),
           React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ກຳໄລຂັ້ນຕົ້ນ (Gross Profit):"), React.createElement("b", null, formatNum(grossProfit))),
-          React.createElement("div", { className: "flex justify-between text-brand-900 border-t pt-2" }, React.createElement("span", { className: "font-bold" }, "ຍອດຂາຍຂັ້ນຕ່ຳ/ມື້ ເພື່ອກຸ້ມທຶນ:"), React.createElement("b", { className: "text-brand-500 font-bold" }, formatNum(breakEvenDailySales)))
+          React.createElement("div", { className: "flex justify-between text-brand-900 border-t pt-2" },
+            React.createElement("span", { className: "font-bold" }, "ຍອດຂາຍຂັ້ນຕ່ຳ/ມື້ ເພື່ອກຸ້ມທຶນ:"),
+            React.createElement("b", { className: "text-brand-500 font-bold" }, formatNum(breakEvenDailySales))
+          )
         )
       )
     ),
@@ -817,16 +923,16 @@ function BreakEvenSection({ data, setData, formatNum }) {
             React.createElement("tr", null,
               React.createElement("th", { className: "p-2.5 text-left" }, "ສະຖານະການ (Scenario)"),
               React.createElement("th", { className: "p-2.5 text-right" }, "ຍອດຂາຍ/ມື້"),
-              React.createElement("th", { className: "p-2.5 text-right" }, "ກຳໄລສຸດທິ/ເດືອນ"),
-              React.createElement("th", { className: "p-2.5 text-center" }, "ໄລຍະເວລາຄືນທຶນ")
+              React.createElement("th", { className: "p-2.5 text-right" }, "ລາຍຮັບສຸດທິ/ເດືອນ"),
+              React.createElement("th", { className: "p-2.5 text-center" }, "ໄລຍະຄືນທຶນ (ປີ / ເດືອນ)")
             )
           ),
           React.createElement("tbody", { className: "divide-y" },
             React.createElement("tr", null,
               React.createElement("td", { className: "p-2.5 font-bold text-red-600" }, "1. ຂາດທຶນ (Pessimistic - 70%)"),
-              React.createElement("td", { className: "p-2.5 text-right font-medium" }, formatNum(pessDailySales)),
-              React.createElement("td", { className: "p-2.5 text-right font-bold text-red-600" }, formatNum(pessNetProfit)),
-              React.createElement("td", { className: "p-2.5 text-center font-bold" }, pessPayback)
+              React.createElement("td", { className: "p-2.5 text-right font-medium" }, formatNum(pess.daily)),
+              React.createElement("td", { className: "p-2.5 text-right font-bold text-red-600" }, formatNum(pess.net)),
+              React.createElement("td", { className: "p-2.5 text-center font-bold" }, `${pess.yearsText} (${pess.monthsText})`)
             ),
             React.createElement("tr", { className: "bg-yellow-50" },
               React.createElement("td", { className: "p-2.5 font-bold text-yellow-800" }, "2. ຈຸດກຸ້ມທຶນ (Break-Even Minimum)"),
@@ -836,9 +942,9 @@ function BreakEvenSection({ data, setData, formatNum }) {
             ),
             React.createElement("tr", null,
               React.createElement("td", { className: "p-2.5 font-bold text-green-600" }, "3. ກຳໄລດີ (Optimistic - 130%)"),
-              React.createElement("td", { className: "p-2.5 text-right font-medium" }, formatNum(optDailySales)),
-              React.createElement("td", { className: "p-2.5 text-right font-bold text-green-600" }, formatNum(optNetProfit)),
-              React.createElement("td", { className: "p-2.5 text-center font-bold" }, optPayback)
+              React.createElement("td", { className: "p-2.5 text-right font-medium" }, formatNum(opt.daily)),
+              React.createElement("td", { className: "p-2.5 text-right font-bold text-green-600" }, formatNum(opt.net)),
+              React.createElement("td", { className: "p-2.5 text-center font-bold" }, `${opt.yearsText} (${opt.monthsText})`)
             )
           )
         )
@@ -855,7 +961,7 @@ function BreakEvenSection({ data, setData, formatNum }) {
 }
 
 /* =========================================================================
-   FULL RECIPE SUITE COMPONENT (WITH PRESET FILTER & BORDERED TICKETS)
+   FULL RECIPE SUITE COMPONENT
    ========================================================================= */
 function FullRecipeSuite({
   ingredients, recipes, presets, categories,
@@ -867,19 +973,14 @@ function FullRecipeSuite({
 }){
   const [search, setSearch] = useState("");
   const [filterPreset, setFilterPreset] = useState("all");
-
   const [bName, setBName] = useState("");
   const [bCategory, setBCategory] = useState(categories[0] || "");
-  const [bNewCat, setBNewCat] = useState("");
   const [bServings, setBServings] = useState("");
   const [bItems, setBItems] = useState([{ ingredientId: "", qty: "", unit: "g" }]);
   const [bSteps, setBSteps] = useState("");
-  const [bNotes, setBNotes] = useState("");
   const [bAttachedPresets, setBAttachedPresets] = useState({});
-
   const [ingName, setIngName] = useState("");
   const [ingUnit, setIngUnit] = useState("g");
-
   const [preName, setPreName] = useState("");
   const [preSelected, setPreSelected] = useState({});
   const [editingPresetId, setEditingPresetId] = useState(null);
@@ -890,26 +991,17 @@ function FullRecipeSuite({
       setBCategory(editingRecipe.category || categories[0] || "");
       setBServings(editingRecipe.servings || "");
       setBSteps(editingRecipe.steps || "");
-      setBNotes(editingRecipe.notes || "");
       const mapped = (editingRecipe.items || []).map(it => {
         const found = ingredients.find(ing => ing.name === it.name);
         return { ingredientId: found ? found.id : "", qty: it.qty, unit: it.unit };
       });
       setBItems(mapped.length ? mapped : [{ ingredientId: "", qty: "", unit: "g" }]);
-
       const attached = {};
-      presets.forEach(p => {
-        if (p.recipeIds && p.recipeIds.includes(editingRecipe.id)) attached[p.id] = true;
-      });
+      presets.forEach(p => { if (p.recipeIds && p.recipeIds.includes(editingRecipe.id)) attached[p.id] = true; });
       setBAttachedPresets(attached);
     } else {
-      setBName("");
-      setBCategory(categories[0] || "");
-      setBServings("");
-      setBSteps("");
-      setBNotes("");
-      setBItems([{ ingredientId: "", qty: "", unit: "g" }]);
-      setBAttachedPresets({});
+      setBName(""); setBCategory(categories[0] || ""); setBServings(""); setBSteps("");
+      setBItems([{ ingredientId: "", qty: "", unit: "g" }]); setBAttachedPresets({});
     }
   }, [editingRecipe, presets]);
 
@@ -917,26 +1009,11 @@ function FullRecipeSuite({
     let list = recipes;
     if (filterPreset !== 'all') {
       const selPreset = presets.find(p => p.id === filterPreset);
-      if (selPreset && selPreset.recipeIds) {
-        list = recipes.filter(r => selPreset.recipeIds.includes(r.id));
-      }
+      if (selPreset && selPreset.recipeIds) list = recipes.filter(r => selPreset.recipeIds.includes(r.id));
     }
-    if (search.trim()) {
-      list = list.filter(r => r.name.toLowerCase().includes(search.toLowerCase()));
-    }
+    if (search.trim()) list = list.filter(r => r.name.toLowerCase().includes(search.toLowerCase()));
     return list;
   }, [recipes, presets, filterPreset, search]);
-
-  const handleAddNewCategory = (e) => {
-    e.preventDefault();
-    const formatted = bNewCat.trim();
-    if (formatted && !categories.includes(formatted)) {
-      const nextCat = [...categories, formatted];
-      saveRecipeSuiteToFirebase(null, null, null, nextCat);
-      setBCategory(formatted);
-      setBNewCat("");
-    }
-  };
 
   const handleSaveRecipe = () => {
     if (!bName.trim()) return alert("ກະລຸນາໃສ່ຊື່ສູດອາຫານ");
@@ -944,27 +1021,17 @@ function FullRecipeSuite({
       const ing = ingredients.find(i => i.id === it.ingredientId);
       return { name: ing ? ing.name : "", qty: it.qty, unit: it.unit };
     });
-
     const targetRecipeId = editingRecipe ? editingRecipe.id : uid("rec");
-    
-    let nextRecipes;
-    if (editingRecipe) {
-      nextRecipes = recipes.map(r => r.id === editingRecipe.id ? { ...r, name: bName.trim(), category: bCategory, servings: bServings, items: recipeItems, steps: bSteps, notes: bNotes } : r);
-    } else {
-      nextRecipes = [{ id: targetRecipeId, name: bName.trim(), category: bCategory || "ອື່ນໆ", servings: bServings, items: recipeItems, steps: bSteps, notes: bNotes, createdAt: Date.now() }, ...recipes];
-    }
-
+    const nextRecipes = editingRecipe
+      ? recipes.map(r => r.id === editingRecipe.id ? { ...r, name: bName.trim(), category: bCategory, servings: bServings, items: recipeItems, steps: bSteps } : r)
+      : [{ id: targetRecipeId, name: bName.trim(), category: bCategory || "ອື່ນໆ", servings: bServings, items: recipeItems, steps: bSteps, createdAt: Date.now() }, ...recipes];
     const nextPresets = presets.map(p => {
       const isChecked = !!bAttachedPresets[p.id];
-      let currentIds = p.recipeIds || [];
-      if (isChecked && !currentIds.includes(targetRecipeId)) {
-        return { ...p, recipeIds: [...currentIds, targetRecipeId] };
-      } else if (!isChecked && currentIds.includes(targetRecipeId)) {
-        return { ...p, recipeIds: currentIds.filter(id => id !== targetRecipeId) };
-      }
+      const currentIds = p.recipeIds || [];
+      if (isChecked && !currentIds.includes(targetRecipeId)) return { ...p, recipeIds: [...currentIds, targetRecipeId] };
+      if (!isChecked && currentIds.includes(targetRecipeId)) return { ...p, recipeIds: currentIds.filter(id => id !== targetRecipeId) };
       return p;
     });
-
     saveRecipeSuiteToFirebase(null, nextRecipes, nextPresets, null);
     setEditingRecipe(null);
     setRecipeSubTab("sop");
@@ -982,118 +1049,19 @@ function FullRecipeSuite({
   const handleAddIngredient = (e) => {
     e.preventDefault();
     if (ingName.trim()) {
-      const next = [...ingredients, { id: uid("ing"), name: ingName.trim(), unit: ingUnit, custom: true }];
-      saveRecipeSuiteToFirebase(next, null, null, null);
+      saveRecipeSuiteToFirebase([...ingredients, { id: uid("ing"), name: ingName.trim(), unit: ingUnit, custom: true }], null, null, null);
       setIngName("");
-    }
-  };
-
-  const handleDeleteIngredient = (id) => {
-    if (confirm("ຕ້ອງການລຶບວັດຖຸດິບນີ້?")) {
-      const next = ingredients.filter(i => i.id !== id);
-      saveRecipeSuiteToFirebase(next, null, null, null);
     }
   };
 
   const handleSavePreset = () => {
     const selectedIds = Object.keys(preSelected).filter(id => preSelected[id]);
     if (!preName.trim() || selectedIds.length === 0) return alert("ກະລຸນາໃສ່ຊື່ສາຂາ ແລະ ເລືອກຢ່າງນ້ອຍ 1 ເມນູ");
-    
-    let nextPresets;
-    if (editingPresetId) {
-      nextPresets = presets.map(p => p.id === editingPresetId ? { ...p, name: preName.trim(), recipeIds: selectedIds } : p);
-    } else {
-      nextPresets = [{ id: uid("pre"), name: preName.trim(), recipeIds: selectedIds, createdAt: Date.now() }, ...presets];
-    }
-
+    const nextPresets = editingPresetId
+      ? presets.map(p => p.id === editingPresetId ? { ...p, name: preName.trim(), recipeIds: selectedIds } : p)
+      : [{ id: uid("pre"), name: preName.trim(), recipeIds: selectedIds, createdAt: Date.now() }, ...presets];
     saveRecipeSuiteToFirebase(null, null, nextPresets, null);
     setPreName(""); setPreSelected({}); setEditingPresetId(null);
-  };
-
-  const handleDeletePreset = (id) => {
-    if (confirm("ຕ້ອງການລຶບ ພຣີເຊັດສາຂານີ້?")) {
-      const nextPresets = presets.filter(p => p.id !== id);
-      saveRecipeSuiteToFirebase(null, null, nextPresets, null);
-    }
-  };
-
-  // NATIVE STREAM 2-COLUMN RECIPE PDF (FILTERED BY PRESET + CLEAR 2px BORDER)
-  const exportTicket2ColPDF = () => {
-    const recipesToExport = filteredRecipes;
-    if (recipesToExport.length === 0) return alert("ບໍ່ມີລາຍການສູດອາຫານໃນ Preset ທີ່ເລືອກ");
-
-    const selectedPresetObj = presets.find(p => p.id === filterPreset);
-    const presetNameTag = selectedPresetObj ? ` [ສາຂາ: ${selectedPresetObj.name}]` : ' [ທຸກໆສາຂາ]';
-
-    const categoriesMap = {};
-    recipesToExport.forEach(r => {
-      let cat = (r.category || "General").trim();
-      if (!categoriesMap[cat]) categoriesMap[cat] = [];
-      categoriesMap[cat].push(r);
-    });
-
-    const categoriesHtml = Object.keys(categoriesMap).map(catName => {
-      const list = categoriesMap[catName];
-      const cardsHtml = list.map(r => `
-        <div style="border: 2px solid #124E85; border-radius: 8px; padding: 10px; background: #ffffff; page-break-inside: avoid; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(18,78,133,0.15);">
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #1D6FB8; padding-bottom: 5px; margin-bottom: 6px; background: #E2EEF8; padding: 4px 6px; border-radius: 4px;">
-            <b style="color: #124E85; font-size: 11.5px;">${r.name}</b>
-            <span style="font-size: 8.5px; background: #124E85; color: #ffffff; padding: 2px 6px; border-radius: 4px; font-weight: bold;">${r.servings || r.category}</span>
-          </div>
-          <table style="width: 100%; font-size: 9px; margin-bottom: 6px; border-collapse: collapse;">
-            <thead>
-              <tr style="background: #f4f7fb; border-bottom: 1px solid #1D6FB8; color: #124E85;">
-                <th style="text-align: left; padding: 3px 5px; border-right: 1px solid #E2EEF8;">ວັດຖຸດິບ / ສ່ວນປະສົມ</th>
-                <th style="text-align: right; padding: 3px 5px; width: 70px;">ປະລິມານ</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${r.items.map(it => `
-                <tr style="border-bottom: 1px solid #E2EEF8;">
-                  <td style="padding: 3px 5px; color: #0F2A43; border-right: 1px solid #E2EEF8;">${it.name}</td>
-                  <td style="text-align: right; font-weight: bold; padding: 3px 5px; color: #124E85;">${it.qty} ${it.unit}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-          ${r.steps ? `
-            <div style="font-size: 8px; color: #0F2A43; background: #fafafa; padding: 5px; border-radius: 4px; border: 1px solid #c8d9e6;">
-              <b style="color: #124E85;">💡 SOP ຂັ້ນຕອນ:</b><br/>${r.steps.replace(/\n/g, '<br/>')}
-            </div>
-          ` : ''}
-          ${r.notes ? `
-            <div style="font-size: 8px; color: #5D4037; background: #FFF9C4; padding: 4px; border-radius: 3px; margin-top: 4px; border: 1px solid #FFF59D;">
-              ⚠️ <b>ໝາຍເຫດ:</b> ${r.notes}
-            </div>
-          ` : ''}
-        </div>
-      `).join('');
-
-      return `
-        <div style="margin-bottom: 14px;">
-          <div style="background: #124E85; color: #ffffff; font-size: 11px; padding: 5px 10px; border-radius: 4px; margin-bottom: 8px; font-weight: bold; text-transform: uppercase;">📂 ໝວດໝູ່: ${catName}</div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            ${cardsHtml}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    const fullContentHtml = `
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #124E85; padding-bottom: 8px; margin-bottom: 12px;">
-        <div>
-          <h1 style="font-size: 16px; color: #124E85; margin: 0; font-weight: bold;">📜ສູດເຄື່ອງດື່ມ Recipe Book ${presetNameTag}</h1>
-          <p style="font-size: 9px; color: #4C6C87; margin: 2px 0 0 0;">BrandCraft Executive Suite — Standard Operating Procedure Manual </p>
-        </div>
-        <div style="text-align: right; font-size: 9px; color: #4C6C87;">
-          <p style="margin: 0; font-weight: bold; color: #124E85;">inspired by La Dolce Ltd.</p>
-          <p style="margin: 2px 0 0 0;">ວັນທີ: ${new Date().toLocaleDateString('lo-LA')}</p>
-        </div>
-      </div>
-      ${categoriesHtml}
-    `;
-
-    printHtmlToA4PDF(`Recipe_Book_${filterPreset}`, fullContentHtml);
   };
 
   return React.createElement("div", { className: "bg-white p-6 rounded-xl border shadow-sm space-y-6" },
@@ -1102,226 +1070,73 @@ function FullRecipeSuite({
       React.createElement("div", { className: "flex gap-2" },
         [
           { id: "sop", label: "📋 SOP ພະນັກງານ" },
-          { id: "builder", label: editingRecipe ? "✏️ ແກ້ໄຂສູດ: " + editingRecipe.name : "➕ ສ້າງສູດໃໝ່" },
+          { id: "builder", label: editingRecipe ? "✏️ ແກ້ໄຂສູດ" : "➕ ສ້າງສູດໃໝ່" },
           { id: "ingredients", label: "📦 ຄັງວັດຖຸດິບ (" + ingredients.length + ")" },
           { id: "presets", label: "🏪 ພຣີເຊັດສາຂາ (" + presets.length + ")" }
         ].map(st => React.createElement("button", {
           key: st.id,
-          onClick: () => {
-            if (st.id !== 'builder' && editingRecipe) setEditingRecipe(null);
-            setRecipeSubTab(st.id);
-          },
+          onClick: () => { if (st.id !== 'builder' && editingRecipe) setEditingRecipe(null); setRecipeSubTab(st.id); },
           className: `px-3 py-1.5 text-xs font-semibold rounded-lg border ${recipeSubTab === st.id ? 'bg-brand-500 text-white' : 'bg-gray-50'}`
         }, st.label))
       )
     ),
-
-    // SUB-TAB 1: SOP VIEW (WITH PRESET FILTER DROPDOWN & PRINT BUTTON)
     recipeSubTab === "sop" && React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-6" },
       React.createElement("div", { className: "lg:col-span-5 space-y-3" },
-        
-        // Preset Filter & Search Toolbar
-        React.createElement("div", { className: "bg-brand-50 p-2.5 rounded-xl border border-brand-100 space-y-2" },
-          React.createElement("div", { className: "flex justify-between items-center" },
-            React.createElement("label", { className: "text-[11px] font-bold text-brand-900 uppercase" }, "🏪 ເລືອກພຣີເຊັດສາຂາທີ່ຈະເບິ່ງ/ພິມ:"),
-            React.createElement("span", { className: "text-[10px] text-gray-500 font-bold" }, filteredRecipes.length + " ສູດ")
-          ),
-          React.createElement("select", {
-            value: filterPreset,
-            onChange: e => setFilterPreset(e.target.value),
-            className: "w-full border rounded p-1.5 text-xs font-bold text-brand-900 bg-white"
-          },
-            React.createElement("option", { value: "all" }, "🌐 ທຸກໆສາຂາ / ຮ້ານທັງໝົດ (All Recipes)"),
-            presets.map(p => React.createElement("option", { key: p.id, value: p.id }, "🏪 " + p.name + " (" + (p.recipeIds || []).length + " ສູດ)"))
-          ),
-          React.createElement("div", { className: "flex gap-2 pt-1" },
-            React.createElement("input", { type: "text", placeholder: "🔍 ປ້ອນຊື່ສູດຄົ້ນຫາ...", value: search, onChange: e => setSearch(e.target.value), className: "w-full border rounded p-1.5 text-xs font-semibold" }),
-            React.createElement("button", { onClick: exportTicket2ColPDF, className: "bg-green-600 text-white text-[11px] px-3 py-1.5 rounded font-bold whitespace-nowrap hover:bg-green-700 shadow" }, "📄 Print PDF 2-Col")
-          )
+        React.createElement("select", { value: filterPreset, onChange: e => setFilterPreset(e.target.value), className: "w-full border rounded p-2 text-xs font-bold" },
+          React.createElement("option", { value: "all" }, "🌐 ທຸກໆສາຂາ"),
+          presets.map(p => React.createElement("option", { key: p.id, value: p.id }, "🏪 " + p.name))
         ),
-
-        // Recipe List
+        React.createElement("input", { type: "text", placeholder: "🔍 ຄົ້ນຫາສູດ...", value: search, onChange: e => setSearch(e.target.value), className: "w-full border rounded p-2 text-xs" }),
         filteredRecipes.map(r => React.createElement("div", {
           key: r.id,
           onClick: () => setActiveSopRecipe(r),
-          className: `p-3 rounded-lg border cursor-pointer flex justify-between items-center ${activeSopRecipe && activeSopRecipe.id === r.id ? 'border-brand-500 bg-brand-50 shadow-sm' : 'hover:bg-gray-50'}`
+          className: `p-3 rounded-lg border cursor-pointer flex justify-between items-center ${activeSopRecipe && activeSopRecipe.id === r.id ? 'border-brand-500 bg-brand-50' : 'hover:bg-gray-50'}`
         },
-          React.createElement("div", null,
-            React.createElement("h4", { className: "font-bold text-sm text-brand-900" }, r.name),
-            React.createElement("p", { className: "text-xs text-gray-500" }, (r.category || 'General') + " · " + r.items.length + " ສ່ວນປະສົມ")
-          ),
+          React.createElement("div", null, React.createElement("h4", { className: "font-bold text-sm" }, r.name), React.createElement("p", { className: "text-xs text-gray-500" }, r.category)),
           React.createElement("div", { className: "flex gap-1" },
-            React.createElement("button", { onClick: (e) => { e.stopPropagation(); setEditingRecipe(r); setRecipeSubTab("builder"); }, className: "text-[11px] bg-brand-50 text-brand-500 px-2 py-1 rounded font-bold border hover:bg-brand-100" }, "✏️ ແກ້ໄຂ"),
-            React.createElement("button", { onClick: (e) => { e.stopPropagation(); handleDeleteRecipe(r.id); }, className: "text-[11px] bg-red-50 text-red-600 px-2 py-1 rounded font-bold border border-red-200 hover:bg-red-600 hover:text-white" }, "🗑️ ລຶບ")
+            React.createElement("button", { onClick: (e) => { e.stopPropagation(); setEditingRecipe(r); setRecipeSubTab("builder"); }, className: "text-xs bg-brand-50 text-brand-500 px-2 py-1 rounded border" }, "✏️"),
+            React.createElement("button", { onClick: (e) => { e.stopPropagation(); handleDeleteRecipe(r.id); }, className: "text-xs bg-red-50 text-red-600 px-2 py-1 rounded border" }, "🗑️")
           )
         ))
       ),
-
       React.createElement("div", { className: "lg:col-span-7" },
-        activeSopRecipe ? React.createElement("div", { className: "sop-card space-y-4" },
-          React.createElement("div", { className: "flex justify-between border-b pb-2" },
-            React.createElement("h3", { className: "font-bold text-lg text-brand-900" }, activeSopRecipe.name),
-            React.createElement("span", { className: "text-xs bg-brand-100 text-brand-900 font-bold px-2 py-0.5 rounded" }, activeSopRecipe.category)
-          ),
-          React.createElement("div", null,
-            React.createElement("h4", { className: "text-xs font-bold text-gray-700 uppercase mb-2" }, "📋 ອັດຕາສ່ວນປະສົມ"),
-            React.createElement("table", { className: "w-full text-xs border-collapse" },
-              React.createElement("tbody", { className: "divide-y" },
-                activeSopRecipe.items.map((it, i) => React.createElement("tr", { key: i },
-                  React.createElement("td", { className: "py-1 font-medium" }, it.name),
-                  React.createElement("td", { className: "py-1 text-right font-bold text-brand-900" }, it.qty + " " + it.unit)
-                ))
-              )
+        activeSopRecipe
+          ? React.createElement("div", { className: "sop-card space-y-3" },
+              React.createElement("h3", { className: "font-bold text-lg text-brand-900" }, activeSopRecipe.name),
+              (activeSopRecipe.items || []).map((it, i) => React.createElement("div", { key: i, className: "flex justify-between text-xs border-b py-1" }, React.createElement("span", null, it.name), React.createElement("b", null, it.qty + " " + it.unit))),
+              activeSopRecipe.steps && React.createElement("pre", { className: "text-xs bg-gray-50 p-3 rounded whitespace-pre-wrap" }, activeSopRecipe.steps)
             )
-          ),
-          activeSopRecipe.steps && React.createElement("div", null,
-            React.createElement("h4", { className: "text-xs font-bold text-gray-700 uppercase mb-2" }, "💡 ຂັ້ນຕອນ SOP"),
-            React.createElement("div", { className: "text-xs space-y-1" },
-              activeSopRecipe.steps.split('\n').filter(s=>s.trim()).map((st, idx) => React.createElement("div", { key: idx, className: "p-2 bg-gray-50 rounded border" }, (idx+1) + ". " + st))
-            )
-          )
-        ) : React.createElement("p", { className: "text-gray-400 py-12 text-center" }, "ເລືອກສູດເພື່ອເບິ່ງ SOP")
+          : React.createElement("p", { className: "text-gray-400 py-12 text-center" }, "ເລືອກສູດເພື່ອເບິ່ງ SOP")
       )
     ),
-
-    // SUB-TAB 2: BUILDER (WITH PRESET ATTACHMENT)
-    recipeSubTab === "builder" && React.createElement("div", { className: "space-y-4" },
+    recipeSubTab === "builder" && React.createElement("div", { className: "space-y-3" },
       React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
-        React.createElement("input", { type: "text", value: bName, onChange: e => setBName(e.target.value), placeholder: "ຊື່ສູດອາຫານ *", className: "w-full border rounded p-2 text-xs font-semibold" }),
-        React.createElement("select", { value: bCategory, onChange: e => setBCategory(e.target.value), className: "w-full border rounded p-2 text-xs font-semibold" },
-          categories.map(c => React.createElement("option", { key: c, value: c }, c))
-        ),
-        React.createElement("input", { type: "text", value: bServings, onChange: e => setBServings(e.target.value), placeholder: "ຂະໜາດ: ຈອກ 22oz", className: "w-full border rounded p-2 text-xs" })
+        React.createElement("input", { type: "text", value: bName, onChange: e => setBName(e.target.value), placeholder: "ຊື່ສູດ *", className: "border rounded p-2 text-xs" }),
+        React.createElement("select", { value: bCategory, onChange: e => setBCategory(e.target.value), className: "border rounded p-2 text-xs" }, categories.map(c => React.createElement("option", { key: c, value: c }, c))),
+        React.createElement("input", { type: "text", value: bServings, onChange: e => setBServings(e.target.value), placeholder: "ຂະໜາດ", className: "border rounded p-2 text-xs" })
       ),
-
-      presets.length > 0 && React.createElement("div", { className: "bg-blue-50 p-3 rounded-lg border border-brand-100 space-y-2" },
-        React.createElement("label", { className: "block text-xs font-bold text-brand-900" }, "🏪 ເລືອກຜູກສູດນີ້ເຂົ້າກັບ ພຣີເຊັດສາຂາ (Assign to Branch Presets):"),
-        React.createElement("div", { className: "flex flex-wrap gap-3 text-xs" },
-          presets.map(p => React.createElement("label", { key: p.id, className: "flex items-center gap-1.5 bg-white px-2.5 py-1 rounded border cursor-pointer" },
-            React.createElement("input", {
-              type: "checkbox",
-              checked: !!bAttachedPresets[p.id],
-              onChange: () => setBAttachedPresets({ ...bAttachedPresets, [p.id]: !bAttachedPresets[p.id] })
-            }),
-            React.createElement("span", { className: "font-semibold" }, p.name)
-          ))
-        )
-      ),
-
-      React.createElement("div", { className: "space-y-2" },
-        React.createElement("label", { className: "block text-xs font-semibold text-gray-700" }, "ສ່ວນປະສົມໃນສູດ (Ingredients Rows)"),
-        bItems.map((it, idx) => React.createElement("div", { key: idx, className: "flex gap-2 items-center" },
-          React.createElement("select", {
-            value: it.ingredientId,
-            onChange: e => {
-              const ing = ingredients.find(i => i.id === e.target.value);
-              const next = [...bItems];
-              next[idx] = { ...next[idx], ingredientId: e.target.value, unit: ing ? ing.unit : "g" };
-              setBItems(next);
-            },
-            className: "flex-1 border rounded p-2 text-xs"
-          },
-            React.createElement("option", { value: "" }, "— ເລືອກວັດຖຸດິບ —"),
-            ingredients.map(ing => React.createElement("option", { key: ing.id, value: ing.id }, ing.name + " (" + ing.unit + ")"))
-          ),
-          React.createElement("input", {
-            type: "number",
-            placeholder: "ຈຳນວນ",
-            value: it.qty,
-            onChange: e => {
-              const next = [...bItems];
-              next[idx] = { ...next[idx], qty: e.target.value };
-              setBItems(next);
-            },
-            className: "w-24 border rounded p-2 text-xs text-right font-bold"
-          }),
-          React.createElement("select", {
-            value: it.unit,
-            onChange: e => {
-              const next = [...bItems];
-              next[idx] = { ...next[idx], unit: e.target.value };
-              setBItems(next);
-            },
-            className: "w-20 border rounded p-2 text-xs font-bold"
-          }, UNIT_OPTIONS.map(u => React.createElement("option", { key: u, value: u }, u))),
-          React.createElement("button", { onClick: () => setBItems(bItems.filter((_, i) => i !== idx)), disabled: bItems.length === 1, className: "text-red-600 font-bold px-2" }, "✕")
-        )),
-        React.createElement("button", { onClick: () => setBItems([...bItems, { ingredientId: "", qty: "", unit: "g" }]), className: "text-xs text-brand-500 font-bold hover:underline" }, "+ ເພີ່ມວັດຖຸດິບ")
-      ),
-
       React.createElement("textarea", { rows: "3", value: bSteps, onChange: e => setBSteps(e.target.value), placeholder: "ຂັ້ນຕອນ SOP...", className: "w-full border rounded p-2 text-xs" }),
-      
-      React.createElement("div", { className: "flex justify-end gap-2" },
-        editingRecipe && React.createElement("button", { onClick: () => { setEditingRecipe(null); setRecipeSubTab("sop"); }, className: "bg-gray-200 text-xs font-bold px-4 py-2 rounded" }, "ຍົກເລີກ"),
-        React.createElement("button", { onClick: handleSaveRecipe, className: "bg-brand-500 text-white px-5 py-2.5 text-xs font-bold rounded shadow hover:bg-brand-600" }, editingRecipe ? "☁️ ອັບເດດສູດຂຶ້ນ Firebase Cloud" : "☁️ ບັນທຶກສູດຂຶ້ນ Firebase Cloud")
-      )
+      React.createElement("button", { onClick: handleSaveRecipe, className: "bg-brand-500 text-white px-5 py-2 rounded text-xs font-bold" }, "☁️ ບັນທຶກສູດ")
     ),
-
-    // SUB-TAB 3: INGREDIENTS
     recipeSubTab === "ingredients" && React.createElement("div", { className: "space-y-4" },
-      React.createElement("div", { className: "peg-grid" },
-        ingredients.map(ing => React.createElement("div", { key: ing.id, className: "peg" },
-          React.createElement("span", null, ing.name),
-          React.createElement("div", { className: "flex items-center gap-2" },
-            React.createElement("span", { className: "unit-tag" }, ing.unit),
-            ing.custom && React.createElement("button", { onClick: () => handleDeleteIngredient(ing.id), className: "text-red-600 text-xs font-bold" }, "✕")
-          )
-        ))
-      ),
-      React.createElement("form", { onSubmit: handleAddIngredient, className: "flex gap-2 border-t pt-3" },
-        React.createElement("input", { type: "text", placeholder: "ຊື່ວັດຖຸດິບໃໝ່...", value: ingName, onChange: e => setIngName(e.target.value), className: "flex-1 border rounded p-2 text-xs" }),
-        React.createElement("select", { value: ingUnit, onChange: e => setIngUnit(e.target.value), className: "border rounded p-2 text-xs" },
-          UNIT_OPTIONS.map(u => React.createElement("option", { key: u, value: u }, u))
-        ),
-        React.createElement("button", { type: "submit", className: "bg-brand-500 text-white text-xs px-4 py-2 rounded font-bold" }, "➕ ເພີ່ມ")
+      React.createElement("div", { className: "peg-grid" }, ingredients.map(ing => React.createElement("div", { key: ing.id, className: "peg" }, React.createElement("span", null, ing.name), React.createElement("span", { className: "unit-tag" }, ing.unit)))),
+      React.createElement("form", { onSubmit: handleAddIngredient, className: "flex gap-2" },
+        React.createElement("input", { type: "text", value: ingName, onChange: e => setIngName(e.target.value), placeholder: "ຊື່ວັດຖຸດິບ...", className: "flex-1 border rounded p-2 text-xs" }),
+        React.createElement("select", { value: ingUnit, onChange: e => setIngUnit(e.target.value), className: "border rounded p-2 text-xs" }, UNIT_OPTIONS.map(u => React.createElement("option", { key: u, value: u }, u))),
+        React.createElement("button", { type: "submit", className: "bg-brand-500 text-white px-4 py-2 rounded text-xs font-bold" }, "➕")
       )
     ),
-
-    // SUB-TAB 4: PRESETS
     recipeSubTab === "presets" && React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-6" },
-      React.createElement("div", { className: "space-y-3" },
-        React.createElement("h3", { className: "font-bold text-sm text-brand-900" }, editingPresetId ? "✏️ ແກ້ໄຂພຣີເຊັດສາຂາ" : "🏪 ສ້າງພຣີເຊັດສາຂາໃໝ່"),
-        React.createElement("input", { type: "text", placeholder: "ຊື່ສາຂາ/ຮ້ານ...", value: preName, onChange: e => setPreName(e.target.value), className: "w-full border rounded p-2 text-xs font-bold" }),
-        React.createElement("div", { className: "border rounded p-2 max-h-48 overflow-y-auto space-y-1 text-xs" },
-          recipes.map(r => React.createElement("label", { key: r.id, className: "flex items-center gap-2 py-1 cursor-pointer hover:bg-gray-50 p-1 rounded" },
-            React.createElement("input", {
-              type: "checkbox",
-              checked: !!preSelected[r.id],
-              onChange: () => setPreSelected({...preSelected, [r.id]: !preSelected[r.id]})
-            }),
-            React.createElement("span", null, r.name)
-          ))
-        ),
-        React.createElement("div", { className: "flex gap-2" },
-          editingPresetId && React.createElement("button", { onClick: () => { setEditingPresetId(null); setPreName(""); setPreSelected({}); }, className: "bg-gray-200 text-xs font-bold px-3 py-2 rounded" }, "ຍົກເລີກ"),
-          React.createElement("button", { onClick: handleSavePreset, className: "flex-1 bg-brand-500 text-white text-xs py-2 rounded font-bold shadow" }, editingPresetId ? "☁️ ອັບເດດພຣີເຊັດ" : "☁️ ບັນທຶກພຣີເຊັດຂຶ້ນ Cloud")
-        )
+      React.createElement("div", { className: "space-y-2" },
+        React.createElement("input", { type: "text", value: preName, onChange: e => setPreName(e.target.value), placeholder: "ຊື່ສາຂາ...", className: "w-full border rounded p-2 text-xs" }),
+        recipes.map(r => React.createElement("label", { key: r.id, className: "flex items-center gap-2 text-xs" },
+          React.createElement("input", { type: "checkbox", checked: !!preSelected[r.id], onChange: () => setPreSelected({...preSelected, [r.id]: !preSelected[r.id]}) }),
+          React.createElement("span", null, r.name)
+        )),
+        React.createElement("button", { onClick: handleSavePreset, className: "bg-brand-500 text-white px-4 py-2 rounded text-xs font-bold" }, "☁️ ບັນທຶກພຣີເຊັດ")
       ),
       React.createElement("div", { className: "space-y-2" },
-        React.createElement("h3", { className: "font-bold text-sm text-brand-900" }, "ລາຍການພຣີເຊັດສາຂາ"),
-        presets.length === 0 ? React.createElement("p", { className: "text-xs text-gray-400" }, "ຍັງບໍ່ມີພຣີເຊັດ") :
-        presets.map(p => React.createElement("div", { key: p.id, className: "p-3 border rounded-lg bg-gray-50 flex justify-between items-start" },
-          React.createElement("div", null,
-            React.createElement("h4", { className: "font-bold text-xs text-brand-900" }, p.name),
-            React.createElement("p", { className: "text-[11px] text-gray-500 mt-1" }, (p.recipeIds || []).length + " ເມນູໃນສາຂານີ້")
-          ),
-          React.createElement("div", { className: "flex gap-1" },
-            React.createElement("button", {
-              onClick: () => {
-                setEditingPresetId(p.id);
-                setPreName(p.name);
-                const selected = {};
-                (p.recipeIds || []).forEach(id => selected[id] = true);
-                setPreSelected(selected);
-              },
-              className: "text-[11px] bg-white text-brand-500 border px-2 py-0.5 rounded font-bold hover:bg-brand-50"
-            }, "✏️ ແກ້ໄຂ"),
-            React.createElement("button", {
-              onClick: () => handleDeletePreset(p.id),
-              className: "text-[11px] bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded font-bold hover:bg-red-600 hover:text-white"
-            }, "🗑️ ລຶບ")
-          )
-        ))
+        presets.map(p => React.createElement("div", { key: p.id, className: "p-3 border rounded flex justify-between" }, React.createElement("b", { className: "text-xs" }, p.name), React.createElement("span", { className: "text-xs text-gray-500" }, (p.recipeIds || []).length + " ສູດ")))
       )
     )
   );
@@ -1340,205 +1155,52 @@ function QuotationSection({ header, setHeader, items, setItems, discount, setDis
 
   const handleAddItem = (e) => {
     e.preventDefault();
-    if (!newItemName.trim() || !newItemPrice) return alert("ກະລຸນາໃສ່ຊື່ສິນຄ້າ ແລະ ລາຄາ");
-    const updated = [...items, { id: uid("qti"), name: newItemName.trim(), qty: Number(newItemQty) || 1, price: Number(newItemPrice) || 0 }];
-    setItems(updated);
+    if (!newItemName.trim() || !newItemPrice) return;
+    setItems([...items, { id: uid("qti"), name: newItemName.trim(), qty: Number(newItemQty) || 1, price: Number(newItemPrice) || 0 }]);
     setNewItemName(""); setNewItemQty(1); setNewItemPrice("");
-  };
-
-  const handleDeleteItem = (id) => {
-    setItems(items.filter(item => item.id !== id));
   };
 
   const exportQuotationPDF = () => {
     const fullContentHtml = `
-      <table style="width: 100%; border-bottom: 2px solid #124E85; padding-bottom: 10px; margin-bottom: 15px; table-layout: fixed;">
-        <tr>
-          <td style="vertical-align: top; width: 65%;">
-            <h1 style="font-size: 17px; font-weight: bold; color: #124E85; margin: 0;">${header.title}</h1>
-            <p style="font-size: 11px; font-weight: bold; color: #0F2A43; margin: 4px 0 0 0;">ລູກຄ້າ/ໂຄງການ: ${header.customerName}</p>
-          </td>
-          <td style="text-align: right; vertical-align: top; font-size: 9.5px; color: #4C6C87; width: 35%;">
-            <p style="margin: 0; font-weight: bold; color: #124E85;">ເລກທີ: ${header.quoteNo}</p>
-            <p style="margin: 2px 0 0 0;">ວັນທີ: ${header.date}</p>
-          </td>
-        </tr>
+      <h1 style="font-size:17px;color:#124E85;border-bottom:2px solid #124E85;padding-bottom:8px;margin-bottom:12px;">${header.title}</h1>
+      <p style="margin-bottom:10px;">ລູກຄ້າ: <b>${header.customerName}</b> | ເລກທີ: ${header.quoteNo} | ວັນທີ: ${header.date}</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:15px;">
+        <thead><tr style="background:#124E85;color:#fff;"><th style="padding:6px;text-align:left;">ລາຍການ</th><th style="padding:6px;text-align:center;">ຈຳນວນ</th><th style="padding:6px;text-align:right;">ລາຄາ</th><th style="padding:6px;text-align:right;">ລວມ</th></tr></thead>
+        <tbody>${items.map(it => `<tr><td style="padding:6px;border-bottom:1px solid #eee;">${it.name}</td><td style="padding:6px;text-align:center;border-bottom:1px solid #eee;">${it.qty}</td><td style="padding:6px;text-align:right;border-bottom:1px solid #eee;">${formatNum(it.price)}</td><td style="padding:6px;text-align:right;border-bottom:1px solid #eee;">${formatNum(it.qty*it.price)}</td></tr>`).join('')}</tbody>
       </table>
-
-      <table class="q-table" style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
-        <thead>
-          <tr style="background: #124E85; color: #ffffff;">
-            <th style="padding: 6px; text-align: center; width: 35px; border: 1px solid #124E85;">#</th>
-            <th style="padding: 6px; text-align: left; border: 1px solid #124E85;">ລາຍການສິນຄ້າ / ວິຍາຍ</th>
-            <th style="padding: 6px; text-align: center; width: 60px; border: 1px solid #124E85;">ຈຳນວນ</th>
-            <th style="padding: 6px; text-align: right; width: 110px; border: 1px solid #124E85;">ລາຄາ/ໜ່ວຍ</th>
-            <th style="padding: 6px; text-align: right; width: 120px; border: 1px solid #124E85;">ລວມເງິນ</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${items.map((it, idx) => `
-            <tr style="border-bottom: 1px solid #E2EEF8; ${idx % 2 === 1 ? 'background: #f8fafc;' : ''}">
-              <td style="padding: 6px; text-align: center;">${idx + 1}</td>
-              <td style="padding: 6px; font-weight: 600; color: #0F2A43;">${it.name}</td>
-              <td style="padding: 6px; text-align: center;">${it.qty}</td>
-              <td style="padding: 6px; text-align: right;">${formatNum(it.price)}</td>
-              <td style="padding: 6px; text-align: right; font-weight: bold; color: #124E85;">${formatNum(it.qty * it.price)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-
-      <table style="width: 100%; margin-top: 10px; table-layout: fixed;">
-        <tr>
-          <td style="vertical-align: top; width: 60%; padding-right: 15px;">
-            <div style="border: 1px solid #c8d9e6; border-radius: 6px; padding: 10px; background: #fafafa; font-size: 9px;">
-              <b style="color: #124E85;">📝 ໝາຍເຫດ & ເງື່ອນໄຂການຊຳລະເງິນ:</b>
-              <div style="white-space: pre-line; margin-top: 4px; color: #4C6C87; line-height: 1.4;">${header.notes}</div>
-            </div>
-          </td>
-          <td style="vertical-align: top; width: 40%;">
-            <table style="width: 100%; font-size: 10.5px;">
-              <tr>
-                <td style="padding: 4px 0; color: #4C6C87;">ລວມມູນຄ່າສິນຄ້າ:</td>
-                <td style="padding: 4px 0; text-align: right; font-weight: bold; color: #0F2A43;">${formatNum(subTotal)}</td>
-              </tr>
-              <tr>
-                <td style="padding: 4px 0; color: #B23B3B;">ສ່ວນຫຼຸດ (Discount):</td>
-                <td style="padding: 4px 0; text-align: right; font-weight: bold; color: #B23B3B;">-${formatNum(discount)}</td>
-              </tr>
-              <tr style="border-top: 2px solid #124E85;">
-                <td style="padding: 6px 0; font-size: 12px; color: #124E85; font-weight: bold;">ລວມຍອດສຸດທິ:</td>
-                <td style="padding: 6px 0; text-align: right; font-size: 14px; color: #124E85; font-weight: bold;">${formatNum(grandTotal)}</td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-
-      <table style="width: 100%; margin-top: 50px; text-align: center; font-size: 10px; table-layout: fixed;">
-        <tr>
-          <td style="width: 50%;">
-            <p style="font-weight: bold; color: #0F2A43; margin: 0;">ຜູ້ສະເໜີລາຄາ</p>
-            <div style="border-bottom: 1px solid #000; width: 150px; margin: 40px auto 0 auto;"></div>
-            <p style="margin: 4px 0 0 0; color: #4C6C87;">ວັນທີ: ____/____/____</p>
-          </td>
-          <td style="width: 50%;">
-            <p style="font-weight: bold; color: #124E85; margin: 0;">ຜູ້ອະນຸມັດ/ລູກຄ້າ</p>
-            <div style="border-bottom: 1px solid #000; width: 150px; margin: 40px auto 0 auto;"></div>
-            <p style="margin: 4px 0 0 0; color: #4C6C87;">ວັນທີ: ____/____/____</p>
-          </td>
-        </tr>
-      </table>
+      <p style="text-align:right;font-size:14px;font-weight:bold;color:#124E85;">ລວມຍອດສຸດທິ: ${formatNum(grandTotal)}</p>
     `;
-
     printHtmlToA4PDF(`Quotation_${header.quoteNo}`, fullContentHtml);
   };
 
   return React.createElement("div", { className: "bg-white p-6 rounded-xl border shadow-sm space-y-6" },
-    React.createElement("div", { className: "flex justify-between items-center border-b pb-4 flex-wrap gap-2" },
-      React.createElement("div", null,
-        React.createElement("h2", { className: "text-xl font-bold text-brand-900" }, "6. ເຄື່ອງມືອອກໃບສະເໜີລາຄາ (Quotation Generator)"),
-        React.createElement("p", { className: "text-xs text-gray-500" }, "ຈັດການສິນຄ້າ, ກຳນົດລາຄາ ແລະ Export PDF Layout A4 ທາງການ")
-      ),
-      React.createElement("button", { onClick: exportQuotationPDF, className: "bg-green-600 hover:bg-green-700 text-white font-bold text-xs px-4 py-2 rounded-lg shadow flex items-center gap-1" }, "📄 ດາວໂຫຼດໃບສະເໜີລາຄາ PDF (A4)")
+    React.createElement("div", { className: "flex justify-between items-center border-b pb-4" },
+      React.createElement("h2", { className: "text-xl font-bold text-brand-900" }, "6. ອອກໃບສະເໜີລາຄາ (Quotation Generator)"),
+      React.createElement("button", { onClick: exportQuotationPDF, className: "bg-green-600 text-white text-xs font-bold px-4 py-2 rounded-lg" }, "📄 PDF (A4)")
     ),
-
-    React.createElement("div", { className: "bg-brand-50 p-4 rounded-xl border border-brand-100 space-y-3" },
-      React.createElement("h3", { className: "text-xs font-bold text-brand-900 uppercase" }, "📝 ຂໍ້ມູນຫົວເອກະສານ (Quotation Header)"),
-      React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs" },
-        React.createElement("div", null,
-          React.createElement("label", { className: "block font-semibold mb-1" }, "ຫົວຂໍ້ເອກະສານ Title"),
-          React.createElement("input", { type: "text", value: header.title, onChange: e => setHeader({...header, title: e.target.value}), className: "w-full border rounded p-2 bg-white font-bold text-brand-900" })
-        ),
-        React.createElement("div", null,
-          React.createElement("label", { className: "block font-semibold mb-1" }, "ຊື່ລູກຄ້າ / ໂຄງການ"),
-          React.createElement("input", { type: "text", value: header.customerName, onChange: e => setHeader({...header, customerName: e.target.value}), className: "w-full border rounded p-2 bg-white font-semibold" })
-        ),
-        React.createElement("div", null,
-          React.createElement("label", { className: "block font-semibold mb-1" }, "ເລກທີເອກະສານ Quote No"),
-          React.createElement("input", { type: "text", value: header.quoteNo, onChange: e => setHeader({...header, quoteNo: e.target.value}), className: "w-full border rounded p-2 bg-white font-mono" })
-        ),
-        React.createElement("div", null,
-          React.createElement("label", { className: "block font-semibold mb-1" }, "ວັນທີ Date"),
-          React.createElement("input", { type: "date", value: header.date, onChange: e => setHeader({...header, date: e.target.value}), className: "w-full border rounded p-2 bg-white" })
-        )
+    React.createElement("form", { onSubmit: handleAddItem, className: "flex gap-2 flex-wrap" },
+      React.createElement("input", { type: "text", placeholder: "ຊື່ສິນຄ້າ...", value: newItemName, onChange: e => setNewItemName(e.target.value), className: "flex-1 border rounded p-2 text-xs" }),
+      React.createElement("input", { type: "number", min: "1", value: newItemQty, onChange: e => setNewItemQty(e.target.value), className: "w-20 border rounded p-2 text-xs text-center" }),
+      React.createElement("input", { type: "number", placeholder: "ລາຄາ", value: newItemPrice, onChange: e => setNewItemPrice(e.target.value), className: "w-32 border rounded p-2 text-xs text-right" }),
+      React.createElement("button", { type: "submit", className: "bg-brand-500 text-white text-xs font-bold px-4 py-2 rounded" }, "➕ ເພີ່ມ")
+    ),
+    React.createElement("table", { className: "w-full text-xs border-collapse" },
+      React.createElement("thead", { className: "bg-brand-900 text-white" },
+        React.createElement("tr", null, React.createElement("th", { className: "p-3 text-left" }, "ລາຍການ"), React.createElement("th", { className: "p-3 text-center" }, "ຈຳນວນ"), React.createElement("th", { className: "p-3 text-right" }, "ລາຄາ"), React.createElement("th", { className: "p-3 text-right" }, "ລວມ"))
+      ),
+      React.createElement("tbody", { className: "divide-y" },
+        items.map(it => React.createElement("tr", { key: it.id },
+          React.createElement("td", { className: "p-3" }, it.name),
+          React.createElement("td", { className: "p-3 text-center" }, it.qty),
+          React.createElement("td", { className: "p-3 text-right" }, formatNum(it.price)),
+          React.createElement("td", { className: "p-3 text-right font-bold" }, formatNum(it.qty * it.price))
+        ))
       )
     ),
-
-    React.createElement("form", { onSubmit: handleAddItem, className: "flex gap-2 items-end border p-3 rounded-xl bg-gray-50 flex-wrap" },
-      React.createElement("div", { className: "flex-1 min-w-[200px]" },
-        React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຊື່ສິນຄ້າ / ລາຍການອຸປະກອນ *"),
-        React.createElement("input", { type: "text", placeholder: "ເຊັ່ນ: ເຄື່ອງຊົງກາເຟ 2 ຫົວຊົງ...", value: newItemName, onChange: e => setNewItemName(e.target.value), className: "w-full border rounded p-2 text-xs font-semibold" })
-      ),
-      React.createElement("div", { className: "w-24" },
-        React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຈຳນວນ"),
-        React.createElement("input", { type: "number", min: "1", value: newItemQty, onChange: e => setNewItemQty(e.target.value), className: "w-full border rounded p-2 text-xs text-center font-bold" })
-      ),
-      React.createElement("div", { className: "w-36" },
-        React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ລາຄາ/ໜ່ວຍ"),
-        React.createElement("input", { type: "number", placeholder: "0", value: newItemPrice, onChange: e => setNewItemPrice(e.target.value), className: "w-full border rounded p-2 text-xs text-right font-bold" })
-      ),
-      React.createElement("button", { type: "submit", className: "bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow" }, "➕ ເພີ່ມສິນຄ້າ")
-    ),
-
-    React.createElement("div", { className: "overflow-x-auto border rounded-xl" },
-      React.createElement("table", { className: "w-full text-left text-xs border-collapse" },
-        React.createElement("thead", { className: "bg-brand-900 text-white uppercase" },
-          React.createElement("tr", null,
-            React.createElement("th", { className: "p-3 text-center w-10" }, "#"),
-            React.createElement("th", { className: "p-3" }, "ລາຍການສິນຄ້າ"),
-            React.createElement("th", { className: "p-3 text-center w-20" }, "ຈຳນວນ"),
-            React.createElement("th", { className: "p-3 text-right w-32" }, "ລາຄາ/ໜ່ວຍ"),
-            React.createElement("th", { className: "p-3 text-right w-36" }, "ລວມເງິນ"),
-            React.createElement("th", { className: "p-3 text-center w-16" }, "ຈັດການ")
-          )
-        ),
-        React.createElement("tbody", { className: "divide-y" },
-          items.length === 0 ? React.createElement("tr", null, React.createElement("td", { colSpan: "6", className: "p-6 text-center text-gray-400" }, "ຍັງບໍ່ມີລາຍການສິນຄ້າ")) :
-          items.map((it, idx) => React.createElement("tr", { key: it.id, className: "hover:bg-gray-50" },
-            React.createElement("td", { className: "p-3 text-center font-bold" }, idx + 1),
-            React.createElement("td", { className: "p-3 font-semibold text-brand-900" }, it.name),
-            React.createElement("td", { className: "p-3 text-center font-bold" }, it.qty),
-            React.createElement("td", { className: "p-3 text-right font-medium" }, formatNum(it.price)),
-            React.createElement("td", { className: "p-3 text-right font-extrabold text-brand-900" }, formatNum(it.qty * it.price)),
-            React.createElement("td", { className: "p-3 text-center" },
-              React.createElement("button", { onClick: () => handleDeleteItem(it.id), className: "text-red-600 font-bold hover:underline" }, "🗑️")
-            )
-          ))
-        )
-      )
-    ),
-
-    React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-6 pt-2" },
-      React.createElement("div", { className: "space-y-2" },
-        React.createElement("label", { className: "block text-xs font-bold text-brand-900" }, "📝 ໝາຍເຫດ & ເງື່ອນໄຂການຊຳລະເງິນ:"),
-        React.createElement("textarea", {
-          rows: "3",
-          value: header.notes,
-          onChange: e => setHeader({...header, notes: e.target.value}),
-          className: "w-full border rounded-lg p-2.5 text-xs bg-gray-50"
-        })
-      ),
-
-      React.createElement("div", { className: "bg-brand-50 p-4 rounded-xl border border-brand-100 space-y-2 text-xs" },
-        React.createElement("div", { className: "flex justify-between" },
-          React.createElement("span", { className: "text-gray-600 font-semibold" }, "ລວມມູນຄ່າສິນຄ້າລວມ (Subtotal):"),
-          React.createElement("b", { className: "text-brand-900 font-bold" }, formatNum(subTotal))
-        ),
-        React.createElement("div", { className: "flex justify-between items-center" },
-          React.createElement("span", { className: "text-red-600 font-semibold" }, "ສ່ວນຫຼຸດ (Discount):"),
-          React.createElement("input", {
-            type: "number",
-            value: discount,
-            onChange: e => setDiscount(Number(e.target.value)),
-            className: "border rounded px-2 py-0.5 w-32 text-right font-bold text-red-600 bg-white"
-          })
-        ),
-        React.createElement("div", { className: "flex justify-between items-center border-t-2 border-brand-500 pt-2 text-sm text-brand-900 font-extrabold" },
-          React.createElement("span", null, "ລວມຍອດສຸດທິ (Grand Total):"),
-          React.createElement("span", { className: "text-xl text-brand-500" }, formatNum(grandTotal))
-        )
-      )
+    React.createElement("div", { className: "flex justify-end items-center gap-4 text-sm font-bold" },
+      React.createElement("span", null, "ສ່ວນຫຼຸດ:"),
+      React.createElement("input", { type: "number", value: discount, onChange: e => setDiscount(Number(e.target.value)), className: "border rounded px-2 py-1 w-32 text-right" }),
+      React.createElement("span", { className: "text-brand-500 text-lg" }, "ລວມສຸດທິ: " + formatNum(grandTotal))
     )
   );
 }
