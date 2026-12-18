@@ -259,13 +259,15 @@ function App() {
   const [locForm, setLocForm] = useState({ name: 'ສາຂາ ດົງໂດກ (ໜ້າ STB)', mapUrl: '17.9651, 102.6141', offices: 8, banks: 6, popTarget: 10, traffic: 7, facility: 8, competition: 4 });
   const [scanFilters, setScanFilters] = useState({ population: true, offices: true, banks: true, competitors: true });
 
-  // Updated Break-Even State (matching Excel defaults)
+  // Updated Break-Even State (contractYears, annualFee, adminFeePercent)
   const [paybackData, setPaybackData] = useState({
     capex: 490000,
     opex: 25000,
     dailySales: 5000,
     cogsPercent: 40,
-    commissionPercent: 15,
+    adminFeePercent: 15,
+    annualFee: 15000,
+    contractYears: 1,
     daysPerWeek: 5
   });
   
@@ -328,7 +330,9 @@ function App() {
             setPaybackData(prev => ({
               ...prev,
               ...d.paybackData,
-              commissionPercent: d.paybackData.commissionPercent ?? 15,
+              adminFeePercent: d.paybackData.adminFeePercent ?? d.paybackData.commissionPercent ?? 15,
+              annualFee: d.paybackData.annualFee ?? 15000,
+              contractYears: d.paybackData.contractYears ?? 1,
               daysPerWeek: d.paybackData.daysPerWeek ?? 5
             }));
           }
@@ -714,7 +718,7 @@ function App() {
 }
 
 /* =========================================================================
-   BREAK EVEN COMPONENT WITH SCENARIOS, CSV EXPORT & CHART.JS
+   BREAK EVEN COMPONENT WITH CONTRACT YEARS, ANNUAL FEE & CSV EXPORT
    ========================================================================= */
 function BreakEvenSection({ data, setData, formatNum }) {
   const chartRef = useRef(null);
@@ -724,22 +728,30 @@ function BreakEvenSection({ data, setData, formatNum }) {
   const opex = Number(data.opex) || 0;
   const dailySales = Number(data.dailySales) || 0;
   const cogsPercent = Number(data.cogsPercent) || 0;
-  const commissionPercent = Number(data.commissionPercent) || 0;
+  const adminFeePercent = Number(data.adminFeePercent) || 0;
+  const annualFee = Number(data.annualFee) || 0;
+  const contractYears = Math.max(1, Number(data.contractYears) || 1);
   const daysPerWeek = Number(data.daysPerWeek) || 5;
   const daysPerMonth = daysPerWeek * 4;
 
-  const totalDeductionRatio = (cogsPercent + commissionPercent) / 100;
+  const yearlyOpex = opex * 12;
+  const totalContractAnnualFee = annualFee * contractYears;
+  const totalInvestment = capex + totalContractAnnualFee;
+
+  const totalDeductionRatio = (cogsPercent + adminFeePercent) / 100;
   const marginRatio = Math.max(0.01, 1 - totalDeductionRatio);
 
   const weeklySales = dailySales * daysPerWeek;
   const monthlySales = weeklySales * 4;
+  const yearlySales = monthlySales * 12;
   const monthlyCogsCost = monthlySales * (cogsPercent / 100);
-  const commissionCost = monthlySales * (commissionPercent / 100);
-  const grossProfit = monthlySales - monthlyCogsCost - commissionCost;
+  const adminFeeCost = monthlySales * (adminFeePercent / 100);
+  const grossProfit = monthlySales - monthlyCogsCost - adminFeeCost;
   const netProfit = grossProfit - opex;
+  const yearlyNetProfit = netProfit * 12;
 
   const breakEvenDailySales = Math.ceil((opex / Math.max(1, daysPerMonth)) / marginRatio);
-  const paybackMonthsNum = netProfit > 0 ? capex / netProfit : null;
+  const paybackMonthsNum = netProfit > 0 ? totalInvestment / netProfit : null;
   const paybackMonths = paybackMonthsNum ? paybackMonthsNum.toFixed(1) : '∞';
   const paybackYears = paybackMonthsNum ? (paybackMonthsNum / 12).toFixed(2) : '∞';
 
@@ -748,9 +760,9 @@ function BreakEvenSection({ data, setData, formatNum }) {
     const sWeekly = sDaily * daysPerWeek;
     const sMonthly = sWeekly * 4;
     const sCogs = sMonthly * (cogsPercent / 100);
-    const sComm = sMonthly * (commissionPercent / 100);
-    const sNet = sMonthly - sCogs - sComm - opex;
-    const sMonths = sNet > 0 ? capex / sNet : null;
+    const sAdmin = sMonthly * (adminFeePercent / 100);
+    const sNet = sMonthly - sCogs - sAdmin - opex;
+    const sMonths = sNet > 0 ? totalInvestment / sNet : null;
     return {
       daily: sDaily,
       net: sNet,
@@ -765,27 +777,38 @@ function BreakEvenSection({ data, setData, formatNum }) {
   const exportBreakEvenCSV = () => {
     const lines = [
       [
-        "ຕົ້ນທຶນ",
+        "ຕົ້ນທຶນ (CAPEX)",
         "ຄ່າໃຊ້ຈ່າຍຕໍ່ເດືອນ",
-        "Commission",
+        "ຄ່າໃຊ້ຈ່າຍຕໍ່ປີ",
+        "ໄລຍະສັນຍາ (ປີ)",
+        "ຄ່າທຳນຽມລາຍປີ",
+        "ລວມຄ່າທຳນຽມຕາມສັນຍາ",
+        "ຄ່າທຳນຽມຊ່ວຍບໍລິຫານ",
         "ຍອດຂາຍສະເລ່ຍຕໍ່ມື້",
         "ຕົ້ນທຶນຕໍ່ຈອກ",
-        "ລາຍຮັບຫຼັງຫັກຄ່າໃຊ້ຈ່າຍ",
+        "ລາຍຮັບຫຼັງຫັກຄ່າໃຊ້ຈ່າຍ/ເດືອນ",
+        "ລາຍຮັບຫຼັງຫັກຄ່າໃຊ້ຈ່າຍ/ປີ",
         "ໄລຍະການຄືນທຶນ (ປີ)"
       ].join(","),
       [
         capex,
         opex,
-        (commissionPercent / 100).toFixed(2),
+        Math.round(yearlyOpex),
+        contractYears,
+        annualFee,
+        Math.round(totalContractAnnualFee),
+        (adminFeePercent / 100).toFixed(2),
         dailySales,
         `${cogsPercent}%`,
         Math.round(netProfit),
+        Math.round(yearlyNetProfit),
         paybackYears
       ].join(","),
-      ["", "", "ຍອດຂາຍຕໍ່ອາທິດ", Math.round(weeklySales), "", "", ""].join(","),
-      ["", "", "ຄ່າກວດສອບຄຸນະພາບ", Math.round(commissionCost), "", "", ""].join(","),
-      ["", "", "ຍອດຂາຍຕໍ່ເດືອນ", Math.round(monthlySales), "", "", ""].join(","),
-      ["", "", "ຕົ້ນທຶນທີ່ຕ້ອງຊື້ຕໍ່ເດືອນ", Math.round(monthlyCogsCost), "", "", ""].join(",")
+      ["", "", "ຍອດຂາຍຕໍ່ອາທິດ", Math.round(weeklySales), "", "", "", "", "", "", "", ""].join(","),
+      ["", "", "ຄ່າທຳນຽມຊ່ວຍບໍລິຫານ/ເດືອນ", Math.round(adminFeeCost), "", "", "", "", "", "", "", ""].join(","),
+      ["", "", "ຍອດຂາຍຕໍ່ເດືອນ", Math.round(monthlySales), "", "", "", "", "", "", "", ""].join(","),
+      ["", "", "ຍອດຂາຍຕໍ່ປີ", Math.round(yearlySales), "", "", "", "", "", "", "", ""].join(","),
+      ["", "", "ຕົ້ນທຶນທີ່ຕ້ອງຊື້ຕໍ່ເດືອນ", Math.round(monthlyCogsCost), "", "", "", "", "", "", "", ""].join(",")
     ];
     const csvContent = "\uFEFF" + lines.join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -802,14 +825,14 @@ function BreakEvenSection({ data, setData, formatNum }) {
     const ctx = chartRef.current.getContext('2d');
     if (chartInstance.current) chartInstance.current.destroy();
 
-    const monthsToPlot = Math.min(Math.max(Math.ceil((paybackMonthsNum || 12) * 1.3), 12), 36);
+    const monthsToPlot = Math.min(Math.max(Math.ceil((paybackMonthsNum || 12) * 1.3), 12), 48);
     const labels = [];
     const cashFlowData = [];
     const zeroLine = [];
 
     for (let m = 0; m <= monthsToPlot; m++) {
       labels.push(`ເດືອນ ${m}`);
-      cashFlowData.push(-capex + (netProfit * m));
+      cashFlowData.push(-totalInvestment + (netProfit * m));
       zeroLine.push(0);
     }
 
@@ -841,7 +864,7 @@ function BreakEvenSection({ data, setData, formatNum }) {
     });
 
     return () => { if (chartInstance.current) chartInstance.current.destroy(); };
-  }, [capex, netProfit, paybackMonthsNum]);
+  }, [totalInvestment, netProfit, paybackMonthsNum]);
 
   return React.createElement("div", { className: "space-y-6" },
     React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-12 gap-6" },
@@ -857,9 +880,25 @@ function BreakEvenSection({ data, setData, formatNum }) {
           React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "CAPEX ຕົ້ນທຶນກໍ່ສ້າງເລີ່ມຕົ້ນ"),
           React.createElement("input", { type: "number", value: capex, onChange: e => setData({ ...data, capex: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
         ),
-        React.createElement("div", null,
-          React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "OPEX ຄ່າໃຊ້ຈ່າຍຄົງທີ່/ເດືອນ"),
-          React.createElement("input", { type: "number", value: opex, onChange: e => setData({ ...data, opex: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+        React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+          React.createElement("div", null,
+            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "OPEX ຄ່າໃຊ້ຈ່າຍ/ເດືອນ"),
+            React.createElement("input", { type: "number", value: opex, onChange: e => setData({ ...data, opex: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          ),
+          React.createElement("div", null,
+            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຄ່າໃຊ້ຈ່າຍຕໍ່ປີ (×12)"),
+            React.createElement("input", { type: "text", readOnly: true, value: formatNum(yearlyOpex), className: "w-full border rounded p-2 text-right text-sm font-bold bg-gray-100 text-brand-900" })
+          )
+        ),
+        React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+          React.createElement("div", null,
+            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ໄລຍະສັນຍາ (ປີ)"),
+            React.createElement("input", { type: "number", min: "1", value: contractYears, onChange: e => setData({ ...data, contractYears: Math.max(1, Number(e.target.value)) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          ),
+          React.createElement("div", null,
+            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຄ່າທຳນຽມລາຍປີ"),
+            React.createElement("input", { type: "number", value: annualFee, onChange: e => setData({ ...data, annualFee: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+          )
         ),
         React.createElement("div", null,
           React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຍອດຂາຍສະເລ່ຍ/ມື້"),
@@ -871,8 +910,8 @@ function BreakEvenSection({ data, setData, formatNum }) {
             React.createElement("input", { type: "number", value: cogsPercent, onChange: e => setData({ ...data, cogsPercent: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
           ),
           React.createElement("div", null,
-            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "Commission / ກວດສອບ (%)"),
-            React.createElement("input", { type: "number", value: commissionPercent, onChange: e => setData({ ...data, commissionPercent: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
+            React.createElement("label", { className: "block text-xs font-semibold mb-1" }, "ຄ່າທຳນຽມຊ່ວຍບໍລິຫານ (%)"),
+            React.createElement("input", { type: "number", value: adminFeePercent, onChange: e => setData({ ...data, adminFeePercent: Number(e.target.value) }), className: "w-full border rounded p-2 text-right text-sm font-bold" })
           )
         ),
         React.createElement("div", null,
@@ -890,22 +929,28 @@ function BreakEvenSection({ data, setData, formatNum }) {
       ),
 
       React.createElement("div", { className: "lg:col-span-7 bg-white p-6 rounded-xl border flex flex-col justify-between space-y-4" },
-        React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+        React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
           React.createElement("div", { className: "bg-brand-900 p-4 rounded-xl text-white" },
-            React.createElement("p", { className: "text-xs text-brand-100" }, "Payback Period (ໄລຍະເວລາຄືນທຶນ)"),
-            React.createElement("p", { className: "text-3xl font-extrabold text-yellow-400 mt-1" }, `${paybackYears} ປີ`),
-            React.createElement("p", { className: "text-xs text-brand-100 mt-1" }, `ປະມານ ${paybackMonths} ເດືອນ`)
+            React.createElement("p", { className: "text-xs text-brand-100" }, "Payback Period"),
+            React.createElement("p", { className: "text-2xl font-extrabold text-yellow-400 mt-1" }, `${paybackYears} ປີ`),
+            React.createElement("p", { className: "text-[11px] text-brand-100 mt-1" }, `ປະມານ ${paybackMonths} ເດືອນ`)
           ),
           React.createElement("div", { className: "bg-brand-50 p-4 rounded-xl border" },
-            React.createElement("p", { className: "text-xs font-semibold text-brand-900" }, "ລາຍຮັບຫຼັງຫັກຄ່າໃຊ້ຈ່າຍ / ເດືອນ"),
-            React.createElement("p", { className: "text-2xl font-bold text-brand-900 mt-1" }, formatNum(netProfit))
+            React.createElement("p", { className: "text-xs font-semibold text-brand-900" }, "ລາຍຮັບສຸດທິ / ເດືອນ"),
+            React.createElement("p", { className: "text-xl font-bold text-brand-900 mt-1" }, formatNum(netProfit))
+          ),
+          React.createElement("div", { className: "bg-brand-50 p-4 rounded-xl border" },
+            React.createElement("p", { className: "text-xs font-semibold text-brand-900" }, "ລາຍຮັບສຸດທິ / ປີ"),
+            React.createElement("p", { className: "text-xl font-bold text-brand-900 mt-1" }, formatNum(yearlyNetProfit))
           )
         ),
         React.createElement("div", { className: "text-xs space-y-1.5 border-t pt-3" },
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ລວມທຶນ + ຄ່າທຳນຽມຕາມສັນຍາ (" + contractYears + " ປີ):"), React.createElement("b", null, `${formatNum(totalInvestment)} (ຄ່າທຳນຽມສັນຍາ ${formatNum(totalContractAnnualFee)})`)),
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຄ່າໃຊ້ຈ່າຍຕໍ່ປີ (OPEX × 12):"), React.createElement("b", null, formatNum(yearlyOpex))),
           React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຍອດຂາຍຕໍ່ອາທິດ:"), React.createElement("b", null, formatNum(weeklySales))),
-          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຍອດຂາຍຕໍ່ເດືອນ:"), React.createElement("b", null, formatNum(monthlySales))),
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຍອດຂາຍຕໍ່ເດືອນ / ຕໍ່ປີ:"), React.createElement("b", null, `${formatNum(monthlySales)} / ${formatNum(yearlySales)}`)),
           React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຕົ້ນທຶນທີ່ຕ້ອງຊື້ຕໍ່ເດືອນ (COGS):"), React.createElement("b", null, formatNum(monthlyCogsCost))),
-          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຄ່າກວດສອບຄຸນະພາບ / Commission:"), React.createElement("b", null, formatNum(commissionCost))),
+          React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ຄ່າທຳນຽມຊ່ວຍບໍລິຫານ / ເດືອນ:"), React.createElement("b", null, formatNum(adminFeeCost))),
           React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { className: "text-gray-600" }, "ກຳໄລຂັ້ນຕົ້ນ (Gross Profit):"), React.createElement("b", null, formatNum(grossProfit))),
           React.createElement("div", { className: "flex justify-between text-brand-900 border-t pt-2" },
             React.createElement("span", { className: "font-bold" }, "ຍອດຂາຍຂັ້ນຕ່ຳ/ມື້ ເພື່ອກຸ້ມທຶນ:"),
